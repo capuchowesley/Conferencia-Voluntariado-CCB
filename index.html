@@ -289,6 +289,45 @@
   .toast.green { background: var(--green); }
   .toast.amber { background: #c48a00; }
 
+  .btn-quick-ok {
+    background: transparent; color: var(--green); border: 1.5px solid var(--green);
+    border-radius: 20px; padding: 2px 11px; font-size: 0.72rem; font-weight: 700;
+    cursor: pointer; font-family: 'DM Sans', sans-serif; transition: background 0.15s, color 0.15s;
+  }
+  .btn-quick-ok:hover { background: var(--green); color: #ffffff; }
+  .save-info { max-width: 1100px; margin: 0 auto; padding: 0 20px 28px; font-size: 0.72rem; color: var(--muted); }
+  .link-danger { cursor: pointer; text-decoration: underline; }
+  .pdf-group { display: flex; flex-direction: column; gap: 4px; }
+  .pdf-group-label { font-size: 0.63rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--gold-light); }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 500; background: rgba(0,0,0,0.55);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal {
+    background: var(--card-bg); color: var(--text); border-radius: var(--radius);
+    box-shadow: 0 12px 48px rgba(0,0,0,0.4); width: 100%; max-width: 520px;
+    max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-head { background: var(--navy); color: #ffffff; padding: 13px 18px; display: flex; align-items: center; justify-content: space-between; }
+  .modal-head h2 { font-family: 'Playfair Display', serif; font-size: 0.95rem; color: #ffffff; }
+  .modal-close { background: none; border: none; color: #ffffff; font-size: 1.1rem; cursor: pointer; padding: 2px 6px; }
+  .modal-body { padding: 16px 18px; overflow-y: auto; }
+  .modal-hint { font-size: 0.78rem; color: var(--muted); margin-bottom: 14px; line-height: 1.4; }
+  .modal-foot { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .modal-foot .btn-confirm { margin-top: 0; }
+  .btn-confirm.secondary { background: var(--border); color: var(--text); }
+  .btn-confirm.secondary:hover { background: var(--cream-dark); }
+  .rename-row { display: flex; align-items: flex-end; gap: 6px; margin-bottom: 10px; }
+  .rename-row .form-group { min-width: 0; }
+  .rename-row input.invalid { border-color: var(--red); }
+  .btn-reset-name {
+    background: var(--bg); border: 1.5px solid var(--border); color: var(--text);
+    border-radius: 7px; padding: 7px 10px; cursor: pointer; font-size: 0.84rem; line-height: 1.2;
+  }
+  .btn-reset-name:hover { border-color: var(--gold); }
+
   @media (max-width: 720px) {
     .stats-row { grid-template-columns: repeat(2, 1fr); }
     .two-col { grid-template-columns: 1fr; }
@@ -333,9 +372,14 @@
         <input type="date" id="meetDate" />
       </div>
     </div>
-    <div class="pdf-actions">
-      <button class="btn-pdf" onclick="gerarPDF('completo')">📄 Relatório Completo</button>
-      <button class="btn-pdf btn-pdf-alt" onclick="gerarPDF('c2c48')">📄 Somente C2 e C48</button>
+    <div class="pdf-group">
+      <span class="pdf-group-label">Gerar PDF</span>
+      <div class="pdf-actions">
+        <button class="btn-pdf btn-pdf-alt" onclick="gerarPDF('c2c48')" title="C48 e C2 juntos em um só PDF">📄 C48 + C2</button>
+        <button class="btn-pdf btn-pdf-alt" onclick="gerarPDF('c4')" title="Todos os livros C4 (tudo que não é C48 nem C2)">📄 Somente C4</button>
+        <button class="btn-pdf btn-pdf-alt" onclick="gerarPDFPendencias()" title="Só o que tem avaria ou não veio, agrupado por igreja">📄 Pendências</button>
+        <button class="btn-pdf" onclick="gerarPDF('tudo')" title="C48, C2 e todos os C4 em um só PDF">📄 Tudo</button>
+      </div>
     </div>
   </div>
 
@@ -351,7 +395,10 @@
       <div class="card" style="margin-bottom:14px;">
         <div class="card-header">
           <h2>Casas de Oração</h2>
-          <span id="addChurchToggle" style="cursor:pointer;text-decoration:underline;" onclick="toggleAddChurchForm()">+ Igreja Visitante</span>
+          <div style="display:flex;gap:14px;align-items:center;">
+            <span id="renameChurchesToggle" style="cursor:pointer;text-decoration:underline;" onclick="openRenameModal()">✎ Renomear</span>
+            <span id="addChurchToggle" style="cursor:pointer;text-decoration:underline;" onclick="toggleAddChurchForm()">+ Igreja Visitante</span>
+          </div>
         </div>
         <div class="card-body">
           <div class="form-row" id="addChurchForm" style="display:none;">
@@ -398,7 +445,10 @@
       <div class="card">
         <div class="card-header">
           <h2>Resumo das Conferências</h2>
-          <span id="summaryCount">0 registros</span>
+          <div style="display:flex;gap:14px;align-items:center;">
+            <span id="summaryCount">0 registros</span>
+            <span class="link-danger" onclick="novaConferencia()" title="Apaga os registros desta conferência e começa outra">↺ Nova conferência</span>
+          </div>
         </div>
         <div class="card-body">
           <div class="summary-list" id="summaryList">
@@ -412,20 +462,71 @@
   </div>
 </div>
 
+<div class="save-info" id="saveInfo">Salvamento automático neste aparelho.</div>
+
+<div class="modal-backdrop" id="renameModal" onclick="if(event.target===this)closeRenameModal()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="renameTitle">
+    <div class="modal-head">
+      <h2 id="renameTitle">Renomear Casas de Oração</h2>
+      <button class="modal-close" onclick="closeRenameModal()" aria-label="Fechar">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-hint">Altere o nome de qualquer igreja. O nome padrão aparece acima de cada campo e o botão ↺ volta para ele. Os nomes valem na tela, no resumo e no PDF, e ficam salvos neste aparelho.</p>
+      <div id="renameList"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-confirm secondary" onclick="restoreDefaultNamesInModal()">↺ Padrões</button>
+      <button class="btn-confirm secondary" onclick="closeRenameModal()">Cancelar</button>
+      <button class="btn-confirm" onclick="saveChurchNames()">Salvar</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
-let CHURCHES = [
+// Nomes padrão (sempre disponíveis para restaurar)
+const DEFAULT_CHURCHES = [
   "Boiçucanga","Sítio Boa Esperança","Camburi","Barra do Sahy",
   "Juquehy","Barra do Una","Sítio Velho","Boracéia"
 ];
+// Nomes em uso: começam como o padrão e podem ser trocados pelo usuário (✎ Renomear)
+let CHURCHES = [...DEFAULT_CHURCHES];
+const NAMES_STORAGE_KEY = "ccb_nomes_igrejas_v1";
+
+// Lê os nomes personalizados salvos neste aparelho (se houver)
+(function loadCustomNames() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(NAMES_STORAGE_KEY) || "{}");
+    const names = DEFAULT_CHURCHES.map(d => (typeof saved[d] === "string" && saved[d].trim()) ? saved[d].trim() : d);
+    const lower = names.map(n => n.toLowerCase());
+    if (new Set(lower).size === names.length) CHURCHES = names;
+  } catch (e) { /* sem armazenamento: usa os nomes padrão */ }
+})();
+
+function saveCustomNames() {
+  try {
+    const map = {};
+    DEFAULT_CHURCHES.forEach((d, i) => { if (CHURCHES[i] !== d) map[d] = CHURCHES[i]; });
+    if (Object.keys(map).length) localStorage.setItem(NAMES_STORAGE_KEY, JSON.stringify(map));
+    else localStorage.removeItem(NAMES_STORAGE_KEY);
+  } catch (e) { /* ignora */ }
+}
+
+// Escapa texto para uso seguro dentro de HTML e de atributos onclick/onchange
+function esc(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function jsArg(s) {
+  return JSON.stringify(String(s)).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+}
 let churchesManual = []; // nomes das igrejas visitantes adicionadas manualmente nesta sessão
 
 const BOOKS = [
-  { id:"C48",   label:"C48",                    desc:"Avarias / Manutenção Preventiva" },
-  { id:"C2",    label:"C2",                     desc:"Presença – Voluntários Manutenção" },
-  { id:"C4L",   label:"C4 Limpeza",             desc:"Presença – Voluntárias Limpeza" },
-  { id:"C4EBI", label:"C4 Espaço Bíblico Infantil", desc:"Presença – Voluntárias EBI" },
+  { id:"C48",   grupo:"c2c48", label:"C48",                    desc:"Avarias / Manutenção Preventiva" },
+  { id:"C2",    grupo:"c2c48", label:"C2",                     desc:"Presença – Voluntários Manutenção" },
+  { id:"C4L",   grupo:"c4",    label:"C4 Limpeza",             desc:"Presença – Voluntárias Limpeza" },
+  { id:"C4EBI", grupo:"c4",    label:"C4 Espaço Bíblico Infantil", desc:"Presença – Voluntárias EBI" },
 ];
 
 // avarias por livro
@@ -523,11 +624,286 @@ window.onload = () => {
     `<strong>${now.toLocaleDateString("pt-BR",{weekday:"long"})}</strong><br>${now.toLocaleDateString("pt-BR",{day:"2-digit",month:"long",year:"numeric"})}`;
   document.getElementById("meetDate").value = now.toISOString().split("T")[0];
   document.getElementById("refMonth").value = now.toISOString().slice(0,7);
+  const restaurada = loadConference();
   renderChurchTabs();
+  if (restaurada && activeChurch && CHURCHES.includes(activeChurch)) renderBooks(activeChurch); else activeChurch = null;
   updateStats();
   renderSummary();
   initChart();
+  updateChart();
+  ["respName","refMonth","meetDate"].forEach(id => document.getElementById(id).addEventListener("input", saveConference));
+  updateSaveInfo();
+  if (restaurada) {
+    const m = document.getElementById("refMonth").value;
+    const mes = m ? new Date(m + "-02").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) : "";
+    showToast("✓ Conferência restaurada" + (mes ? " (" + mes + ")" : "") + " — para começar outra, use “Nova conferência”", "green");
+  }
 };
+
+// ====== SALVAMENTO AUTOMÁTICO DA CONFERÊNCIA ======
+const CONF_STORAGE_KEY = "ccb_conferencia_v1";
+let saveFailed = false;
+let lastSavedAt = null;
+
+function saveConference() {
+  try {
+    localStorage.setItem(CONF_STORAGE_KEY, JSON.stringify({
+      v: 1,
+      savedAt: Date.now(),
+      churches: CHURCHES,
+      churchesManual: churchesManual,
+      state: state,
+      activeChurch: activeChurch,
+      resp: document.getElementById("respName").value,
+      refMonth: document.getElementById("refMonth").value,
+      meetDate: document.getElementById("meetDate").value
+    }));
+    saveFailed = false;
+    lastSavedAt = new Date();
+  } catch (e) { saveFailed = true; }
+  updateSaveInfo();
+}
+
+function updateSaveInfo() {
+  const el = document.getElementById("saveInfo");
+  if (!el) return;
+  if (saveFailed) el.textContent = "⚠ Não foi possível salvar neste aparelho (navegação privada?). Gere o PDF antes de fechar.";
+  else if (lastSavedAt) el.textContent = "✓ Salvo automaticamente neste aparelho às " + lastSavedAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  else el.textContent = "Salvamento automático neste aparelho.";
+}
+
+// Restaura a conferência salva (retorna true se havia uma válida)
+function loadConference() {
+  try {
+    const raw = localStorage.getItem(CONF_STORAGE_KEY);
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    if (!d || d.v !== 1 || !Array.isArray(d.churches) || typeof d.state !== "object" || !d.state) return false;
+    const names = d.churches.map(x => String(x).trim());
+    if (names.length < DEFAULT_CHURCHES.length || names.some(n => !n)) return false;
+    if (new Set(names.map(n => n.toLowerCase())).size !== names.length) return false;
+    CHURCHES = names;
+    churchesManual = (Array.isArray(d.churchesManual) ? d.churchesManual : []).filter(c => names.includes(c));
+    const novo = {};
+    Object.values(d.state).forEach(r => {
+      if (!r || !names.includes(r.church) || !BOOKS.some(b => b.id === r.bookId)) return;
+      const status = ["pendente","ok","avaria","especial"].includes(r.status) ? r.status : "pendente";
+      novo[stateKey(r.church, r.bookId)] = {
+        church: r.church, bookId: r.bookId, status: status,
+        avarias: Array.isArray(r.avarias) ? r.avarias.map(String) : [],
+        obs: typeof r.obs === "string" ? r.obs : "",
+        conferidoPor: typeof r.conferidoPor === "string" ? r.conferidoPor : ""
+      };
+    });
+    state = novo;
+    activeChurch = names.includes(d.activeChurch) ? d.activeChurch : null;
+    if (typeof d.resp === "string" && d.resp) document.getElementById("respName").value = d.resp;
+    if (typeof d.refMonth === "string" && d.refMonth) document.getElementById("refMonth").value = d.refMonth;
+    if (typeof d.meetDate === "string" && d.meetDate) document.getElementById("meetDate").value = d.meetDate;
+    saveCustomNames();
+    if (d.savedAt) lastSavedAt = new Date(d.savedAt);
+    return true;
+  } catch (e) { return false; }
+}
+
+// Começa outra conferência: apaga registros e igrejas visitantes; mantém os nomes personalizados e o responsável
+function novaConferencia() {
+  if (!confirm("Começar uma nova conferência?\n\nIsso apaga todos os registros desta conferência e as igrejas visitantes. Os nomes personalizados das igrejas e o responsável são mantidos.\n\nGere o PDF antes, se ainda precisar dele.")) return;
+  state = {};
+  CHURCHES = CHURCHES.filter(c => !churchesManual.includes(c));
+  churchesManual = [];
+  activeChurch = null;
+  const now = new Date();
+  document.getElementById("meetDate").value = now.toISOString().split("T")[0];
+  document.getElementById("refMonth").value = now.toISOString().slice(0, 7);
+  document.getElementById("bookPanelTitle").textContent = "Selecione uma Casa de Oração";
+  document.getElementById("booksContainer").innerHTML =
+    `<p style="color:var(--muted);font-size:0.84rem;text-align:center;padding:20px 0;">← Clique em uma Casa de Oração para começar</p>`;
+  renderChurchTabs();
+  updateStats();
+  renderSummary();
+  updateChart();
+  saveConference();
+  showToast("✓ Nova conferência iniciada", "green");
+}
+
+// ====== PDF SÓ DE PENDÊNCIAS ======
+// Entra: livros com avaria e livros marcados como "Não Veio". Agrupado por igreja.
+function gerarPDFPendencias() {
+  if (!window.jspdf) { showToast("PDF indisponível: abra o app uma vez com internet para carregar a biblioteca", "amber"); return; }
+  const itens = [];
+  CHURCHES.forEach(ch => BOOKS.forEach(bk => {
+    const r = state[stateKey(ch, bk.id)];
+    if (!r) return;
+    if (r.status === "avaria" || (r.status === "especial" && r.avarias.includes("Não Veio"))) itens.push({ ch: ch, bk: bk, r: r });
+  }));
+  if (itens.length === 0) { showToast("Nenhuma pendência registrada até agora", "amber"); return; }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const resp  = document.getElementById("respName").value || "WESLEY CAPUCHO";
+  const month = document.getElementById("refMonth").value || "";
+  const meet  = document.getElementById("meetDate").value || "";
+  const monthStr = month ? new Date(month + "-02").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) : "—";
+  const meetStr  = meet ? new Date(meet + "T12:00:00").toLocaleDateString("pt-BR") : "—";
+  const W = 210, M = 14, bottom = 282;
+  let y = 0;
+
+  function cabecalho(primeira) {
+    doc.setFillColor(15,34,64); doc.rect(0, 0, W, primeira ? 30 : 14, "F");
+    doc.setFont("helvetica","bold"); doc.setTextColor(255,255,255);
+    if (primeira) {
+      doc.setFontSize(14); doc.text("Pendências da Conferência de Livros", M, 13);
+      doc.setFontSize(8); doc.setTextColor(200,153,58);
+      doc.text("Congregação Cristã no Brasil — Região Costa Sul — São Sebastião / SP", M, 19);
+      doc.text("Mês de referência: " + monthStr + "   |   Reunião: " + meetStr + "   |   Responsável: " + resp, M, 25);
+      y = 38;
+    } else {
+      doc.setFontSize(9); doc.text("Pendências da Conferência de Livros (continuação)", M, 9);
+      y = 22;
+    }
+  }
+  cabecalho(true);
+
+  let igrejaAtual = null;
+  const innerW = W - M*2 - 6;
+  itens.forEach(it => {
+    doc.setFont("helvetica","normal"); doc.setFontSize(8);
+    const avLinhas  = doc.splitTextToSize("Avarias: " + it.r.avarias.join("; "), innerW);
+    const obsLinhas = it.r.obs ? doc.splitTextToSize("Obs.: " + it.r.obs, innerW) : [];
+    const altura = 7 + avLinhas.length*4 + obsLinhas.length*4 + 5 + 3;
+    let novaIgreja = it.ch !== igrejaAtual;
+    if (y + altura + (novaIgreja ? 10 : 0) > bottom) { doc.addPage(); cabecalho(false); novaIgreja = true; }
+    if (novaIgreja) {
+      doc.setFillColor(237,230,215); doc.rect(M, y, W - M*2, 7, "F");
+      doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(15,34,64);
+      doc.text(it.ch + (churchesManual.includes(it.ch) ? " *" : ""), M + 2, y + 5);
+      y += 10;
+      igrejaAtual = it.ch;
+    }
+    const cor = it.r.status === "avaria" ? [192,57,43] : [180,130,0];
+    doc.setFillColor(cor[0], cor[1], cor[2]); doc.rect(M, y - 1, 1.2, altura - 2, "F");
+    doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(15,34,64);
+    doc.text(it.bk.label + " — " + it.bk.desc, M + 4, y + 3);
+    y += 7;
+    doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(cor[0], cor[1], cor[2]);
+    avLinhas.forEach(l => { doc.text(l, M + 4, y); y += 4; });
+    doc.setTextColor(70,70,90);
+    obsLinhas.forEach(l => { doc.text(l, M + 4, y); y += 4; });
+    doc.setFont("helvetica","italic"); doc.setFontSize(7); doc.setTextColor(120,120,135);
+    doc.text("Conferido por: " + (it.r.conferidoPor || "—"), M + 4, y + 1);
+    y += 8;
+  });
+
+  if (y + 16 > bottom) { doc.addPage(); cabecalho(false); }
+  const nIgrejas = new Set(itens.map(i => i.ch)).size;
+  y += 2;
+  doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(15,34,64);
+  doc.text(itens.length + " livro(s) com pendência em " + nIgrejas + " igreja(s).", M, y);
+  y += 6;
+  doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(100,100,120);
+  doc.text("Inclui livros com avaria e livros que não vieram. Gerado em " + new Date().toLocaleString("pt-BR") + " por " + resp, M, y);
+  if (churchesManual.length > 0) doc.text("* Igreja visitante adicionada manualmente para esta conferência.", M, y + 4);
+
+  doc.save("CCB_Pendencias_" + (month || "relatorio") + ".pdf");
+  showToast("📄 PDF de pendências gerado!", "green");
+}
+
+// ====== RENOMEAR IGREJAS ======
+function openRenameModal() {
+  const list = document.getElementById("renameList");
+  list.innerHTML = "";
+  CHURCHES.forEach((ch, i) => {
+    const isDefault = i < DEFAULT_CHURCHES.length;
+    const row = document.createElement("div");
+    row.className = "rename-row";
+    const g = document.createElement("div");
+    g.className = "form-group";
+    g.style.flex = "1";
+    const lb = document.createElement("label");
+    lb.textContent = isDefault ? "Padrão: " + DEFAULT_CHURCHES[i] : "Igreja visitante";
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.value = ch;
+    inp.maxLength = 60;
+    inp.placeholder = isDefault ? DEFAULT_CHURCHES[i] : "";
+    inp.addEventListener("input", () => inp.classList.remove("invalid"));
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") saveChurchNames(); });
+    g.appendChild(lb);
+    g.appendChild(inp);
+    row.appendChild(g);
+    if (isDefault) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn-reset-name";
+      b.textContent = "↺";
+      b.title = "Voltar ao nome padrão";
+      b.onclick = () => { inp.value = DEFAULT_CHURCHES[i]; inp.classList.remove("invalid"); };
+      row.appendChild(b);
+    }
+    list.appendChild(row);
+  });
+  document.getElementById("renameModal").classList.add("show");
+  const first = list.querySelector("input");
+  if (first) first.focus();
+}
+
+function closeRenameModal() {
+  document.getElementById("renameModal").classList.remove("show");
+}
+
+function restoreDefaultNamesInModal() {
+  document.querySelectorAll("#renameList input").forEach((inp, i) => {
+    if (i < DEFAULT_CHURCHES.length) { inp.value = DEFAULT_CHURCHES[i]; inp.classList.remove("invalid"); }
+  });
+}
+
+function saveChurchNames() {
+  const inputs = [...document.querySelectorAll("#renameList input")];
+  const names = inputs.map((inp, i) => {
+    let v = inp.value.replace(/\s+/g, " ").trim();
+    if (!v && i < DEFAULT_CHURCHES.length) v = DEFAULT_CHURCHES[i]; // campo vazio = volta ao padrão
+    return v;
+  });
+  let bad = false;
+  const seen = new Map();
+  names.forEach((n, i) => {
+    const k = n.toLowerCase();
+    if (!n) { inputs[i].classList.add("invalid"); bad = true; }
+    else if (seen.has(k)) { inputs[i].classList.add("invalid"); inputs[seen.get(k)].classList.add("invalid"); bad = true; }
+    else seen.set(k, i);
+  });
+  if (bad) { showToast("Nomes vazios ou repetidos — corrija os campos em vermelho", "amber"); return; }
+  applyChurchNames(names);
+}
+
+function applyChurchNames(names) {
+  if (!CHURCHES.some((c, i) => c !== names[i])) { closeRenameModal(); return; }
+  const map = new Map();
+  CHURCHES.forEach((old, i) => map.set(old, names[i]));
+  // migra os registros para os novos nomes (monta um objeto novo, para suportar trocas de nome entre igrejas)
+  const newState = {};
+  Object.values(state).forEach(r => {
+    const nc = map.has(r.church) ? map.get(r.church) : r.church;
+    r.church = nc;
+    newState[stateKey(nc, r.bookId)] = r;
+  });
+  state = newState;
+  churchesManual = churchesManual.map(c => map.has(c) ? map.get(c) : c);
+  if (activeChurch) activeChurch = map.has(activeChurch) ? map.get(activeChurch) : activeChurch;
+  CHURCHES = names.slice();
+  saveCustomNames();
+  closeRenameModal();
+  renderChurchTabs();
+  if (activeChurch) renderBooks(activeChurch);
+  updateStats();
+  renderSummary();
+  updateChart();
+  saveConference();
+  showToast("✓ Nomes das igrejas atualizados", "green");
+}
+
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeRenameModal(); });
 
 function toggleDark() {
   darkMode = !darkMode;
@@ -563,6 +939,7 @@ function addVisitingChurch() {
   updateStats();
   renderSummary();
   updateChart();
+  saveConference();
   showToast("✓ Igreja visitante adicionada: " + name, "green");
 }
 
@@ -581,6 +958,7 @@ function removeChurch(church) {
   updateStats();
   renderSummary();
   updateChart();
+  saveConference();
   showToast("Igreja visitante removida", "amber");
 }
 
@@ -623,7 +1001,7 @@ function renderChurchTabs() {
       tab.appendChild(rm);
     }
 
-    tab.onclick = () => { activeChurch = ch; renderChurchTabs(); renderBooks(ch); };
+    tab.onclick = () => { activeChurch = ch; renderChurchTabs(); renderBooks(ch); saveConference(); };
     wrap.appendChild(tab);
   });
 
@@ -633,7 +1011,7 @@ function renderChurchTabs() {
     : "";
 }
 
-function renderBooks(church) {
+function renderBooks(church, openId) {
   document.getElementById("bookPanelTitle").textContent = church;
   const container = document.getElementById("booksContainer");
   container.innerHTML = "";
@@ -646,12 +1024,14 @@ function renderBooks(church) {
     header.className = "book-row-header";
     const statusLabel = rec.status==="ok" ? "✓ OK" : rec.status==="avaria" ? "⚠ Avaria" : rec.status==="especial" ? "📋 Especial" : "— Pendente";
     const statusClass = rec.status==="ok" ? "badge-ok" : rec.status==="avaria" ? "badge-avaria" : rec.status==="especial" ? "badge-especial" : "badge-pendente";
+    const canQuick = rec.status==="pendente" && rec.avarias.length===0;
     header.innerHTML = `
       <div>
         <div class="book-name">${book.label}</div>
         <div style="font-size:0.7rem;color:var(--muted)">${book.desc}</div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
+        ${canQuick ? '<button type="button" class="btn-quick-ok" title="Marcar como conferido, sem avarias">✓ OK</button>' : ''}
         <span class="book-status-badge ${statusClass}">${statusLabel}</span>
         <span class="book-expand">▾</span>
       </div>`;
@@ -665,7 +1045,7 @@ function renderBooks(church) {
       const checked = rec.avarias.includes(av);
       const extraClass = isEspecial ? " nao-tem" : "";
       return `<label class="avaria-check${extraClass}${checked?" checked":""}" id="avlbl-${book.id}-${i}">
-        <input type="checkbox" ${checked?"checked":""} onchange="toggleAvaria('${church}','${book.id}','${av.replace(/'/g,"\\'")}',this,${i})" />
+        <input type="checkbox" ${checked?"checked":""} onchange="toggleAvaria(${jsArg(church)},${jsArg(book.id)},${jsArg(av)},this,${i})" />
         ${av}
       </label>`;
     }).join("");
@@ -674,7 +1054,7 @@ function renderBooks(church) {
       <div class="form-row">
         <div class="form-group">
           <label>Conferido por</label>
-          <input type="text" id="conf-${book.id}" value="${rec.conferidoPor || getResp()}" placeholder="Nome do responsável" />
+          <input type="text" id="conf-${book.id}" value="${esc(rec.conferidoPor || getResp())}" placeholder="Nome do responsável" />
         </div>
       </div>
       <div class="avaria-section">
@@ -684,10 +1064,10 @@ function renderBooks(church) {
       <div class="form-row">
         <div class="form-group">
           <label>Observações adicionais</label>
-          <textarea id="obs-${book.id}" placeholder="Descreva detalhes relevantes...">${rec.obs}</textarea>
+          <textarea id="obs-${book.id}" placeholder="Descreva detalhes relevantes...">${esc(rec.obs)}</textarea>
         </div>
       </div>
-      <button class="btn-confirm" onclick="confirmar('${church}','${book.id}')">✓ Confirmar</button>
+      <button class="btn-confirm" onclick="confirmar(${jsArg(church)},${jsArg(book.id)})">✓ Confirmar</button>
     `;
 
     header.onclick = () => {
@@ -702,7 +1082,17 @@ function renderBooks(church) {
     row.appendChild(header);
     row.appendChild(details);
     container.appendChild(row);
+
+    const qb = header.querySelector(".btn-quick-ok");
+    if (qb) qb.addEventListener("click", ev => { ev.stopPropagation(); quickOk(church, book.id); });
+    if (openId === book.id) {
+      details.classList.add("open");
+      header.querySelector(".book-expand").textContent = "▴";
+      row.dataset.open = "1";
+    }
   });
+  const opened = container.querySelector('[data-open="1"]');
+  if (opened && opened.scrollIntoView) opened.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 function toggleAvaria(church, bookId, av, cb, idx) {
@@ -715,6 +1105,7 @@ function toggleAvaria(church, bookId, av, cb, idx) {
     rec.avarias = rec.avarias.filter(x => x !== av);
     lbl.classList.remove("checked");
   }
+  saveConference();
 }
 
 function confirmar(church, bookId) {
@@ -727,11 +1118,27 @@ function confirmar(church, bookId) {
     const temSoEspeciais = rec.avarias.every(a => AVARIAS_ESPECIAIS.includes(a));
     rec.status = temSoEspeciais ? "especial" : "avaria";
   }
-  afterSave(church, bookId);
+  afterSave(church, bookId, true);
 }
 
-function afterSave(church, bookId) {
-  renderBooks(church);
+// Marca o livro como conferido sem avarias, sem abrir o painel
+function quickOk(church, bookId) {
+  const rec = getRecord(church, bookId);
+  rec.avarias = [];
+  rec.status = "ok";
+  rec.conferidoPor = rec.conferidoPor || getResp();
+  afterSave(church, bookId, false);
+}
+
+function afterSave(church, bookId, avancar) {
+  let proximo;
+  if (avancar) {
+    const i = BOOKS.findIndex(b => b.id === bookId);
+    const nx = BOOKS.slice(i + 1).find(b => getRecord(church, b.id).status === "pendente");
+    proximo = nx ? nx.id : undefined;
+  }
+  renderBooks(church, proximo);
+  saveConference();
   renderChurchTabs();
   updateStats();
   renderSummary();
@@ -744,17 +1151,16 @@ function afterSave(church, bookId) {
 
 function updateStats() {
   const allTotal = CHURCHES.length * BOOKS.length;
-  let done=0, ok=0, pend=0, err=0, esp=0;
+  let ok=0, err=0, esp=0;
   Object.values(state).forEach(r => {
-    if (r.status==="ok") { ok++; done++; }
-    else if (r.status==="avaria") { err++; done++; }
-    else if (r.status==="especial") { esp++; done++; }
-    else { pend++; done++; }
+    if (r.status==="ok") ok++;
+    else if (r.status==="avaria") err++;
+    else if (r.status==="especial") esp++;
   });
-  const notStarted = allTotal - Object.keys(state).length;
+  const done = ok + err + esp;
   document.getElementById("statTotal").textContent = done;
   document.getElementById("statOk").textContent = ok;
-  document.getElementById("statPend").textContent = pend + notStarted;
+  document.getElementById("statPend").textContent = allTotal - done;
   document.getElementById("statErr").textContent = err;
 }
 
@@ -763,7 +1169,7 @@ function renderSummary() {
   const items = [];
   CHURCHES.forEach(ch => BOOKS.forEach(b => {
     const r = state[stateKey(ch, b.id)];
-    if (r) items.push(r);
+    if (r && r.status !== "pendente") items.push(r);
   }));
   document.getElementById("summaryCount").textContent = items.length + " registros";
   if (items.length === 0) {
@@ -776,8 +1182,8 @@ function renderSummary() {
     const dotClass = r.status==="ok" ? "dot-ok" : r.status==="avaria" ? "dot-avaria" : r.status==="especial" ? "dot-especial" : "dot-pendente";
     return `<div class="summary-item">
       <div class="si-left">
-        <span class="si-church">${r.church}</span>
-        <span class="si-book">${bookLabel} — ${avInfo}</span>
+        <span class="si-church">${esc(r.church)}</span>
+        <span class="si-book">${bookLabel} — ${esc(avInfo)}</span>
       </div>
       <span class="dot ${dotClass}"></span>
     </div>`;
@@ -785,6 +1191,11 @@ function renderSummary() {
 }
 
 function initChart() {
+  if (typeof Chart === "undefined") {
+    document.querySelector(".chart-wrap").innerHTML =
+      '<p style="color:var(--muted);font-size:0.8rem;text-align:center;padding:60px 10px;">Gráfico indisponível sem internet. Abra o app uma vez com internet para habilitar.</p>';
+    return;
+  }
   const ctx = document.getElementById("statusChart").getContext("2d");
   const total = CHURCHES.length * BOOKS.length;
   chart = new Chart(ctx, {
@@ -804,6 +1215,7 @@ function initChart() {
 }
 
 function updateChart() {
+  if (!chart) return;
   let ok=0, err=0, esp=0;
   const total = CHURCHES.length * BOOKS.length;
   Object.values(state).forEach(r => {
@@ -825,11 +1237,17 @@ function showToast(msg, cls) {
 }
 
 // ====== PDF ======
-// modo: "completo" (todos os livros) ou "c2c48" (somente C48 e C2)
+// modos: "c2c48" (C48 e C2 juntos), "c4" (todos os livros que não são C48 nem C2) ou "tudo" (C48, C2 e todos os C4)
+const PDF_MODOS = {
+  tudo:  { grupos: null,      tituloResumo: "Resumo Geral — Todas as Casas de Oração",         subtitulo: "",                                    sufixo: "" },
+  c2c48: { grupos: ["c2c48"], tituloResumo: "Resumo — C48 e C2 — Todas as Casas de Oração",    subtitulo: "Livros C48 e C2",                     sufixo: "C48_C2_" },
+  c4:    { grupos: ["c4"],    tituloResumo: "Resumo — C4 — Todas as Casas de Oração",          subtitulo: "Livros C4 (todos, exceto C48 e C2)",  sufixo: "C4_" },
+};
 async function gerarPDF(modo) {
-  const somenteC2C48 = (modo === "c2c48");
-  const livros = somenteC2C48 ? BOOKS.filter(b => b.id==="C48" || b.id==="C2") : BOOKS;
-  const tituloResumo = somenteC2C48 ? "Resumo — C48 e C2 — Todas as Casas de Oração" : "Resumo Geral — Todas as Casas de Oração";
+  const cfg = PDF_MODOS[modo] || PDF_MODOS.tudo;
+  const livros = cfg.grupos ? BOOKS.filter(b => cfg.grupos.includes(b.grupo)) : BOOKS;
+  const tituloResumo = cfg.tituloResumo;
+  if (!window.jspdf) { showToast("PDF indisponível: abra o app uma vez com internet para carregar a biblioteca", "amber"); return; }
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const resp  = document.getElementById("respName").value || "WESLEY CAPUCHO";
@@ -848,9 +1266,9 @@ async function gerarPDF(modo) {
   doc.setTextColor(255,255,255); doc.setFontSize(24);
   doc.text("Relatório de",W/2,80,{align:"center"});
   doc.text("Conferência de Livros",W/2,93,{align:"center"});
-  if (somenteC2C48) {
+  if (cfg.subtitulo) {
     doc.setFontSize(12); doc.setTextColor(200,153,58);
-    doc.text("Livros C48 e C2",W/2,106,{align:"center"});
+    doc.text(cfg.subtitulo,W/2,106,{align:"center"});
     doc.setTextColor(255,255,255); doc.setFontSize(24);
   }
   doc.setFontSize(10); doc.setTextColor(200,153,58);
@@ -859,21 +1277,22 @@ async function gerarPDF(modo) {
   doc.text("Data da reunião: "+(meet?new Date(meet+"T12:00:00").toLocaleDateString("pt-BR"):"—"),W/2,138,{align:"center"});
   doc.text("Responsável: "+resp,W/2,146,{align:"center"});
 
-  let totOk=0,totErr=0;
+  let totOk=0,totErr=0,totEsp=0;
   const allTotal = CHURCHES.length*livros.length;
   CHURCHES.forEach(ch => livros.forEach(bk => {
     const r = state[stateKey(ch, bk.id)];
-    if (r && r.status==="ok") totOk++; else if (r && r.status==="avaria") totErr++;
+    if (r && r.status==="ok") totOk++; else if (r && r.status==="avaria") totErr++; else if (r && r.status==="especial") totEsp++;
   }));
-  const totPend = allTotal-totOk-totErr;
-  const pct = allTotal>0?Math.round((totOk/allTotal)*100):0;
+  const totPend = allTotal-totOk-totErr-totEsp;
+  const pct = allTotal>0?Math.round(((totOk+totEsp)/allTotal)*100):0;
 
   doc.setFillColor(26,53,96); doc.roundedRect(M,162,W-M*2,42,4,4,"F");
   doc.setTextColor(255,255,255); doc.setFontSize(9);
-  doc.text("Total de livros: "+allTotal,M+8,176);
-  doc.text("OK: "+totOk,M+8,185);
-  doc.text("Com avaria: "+totErr,M+8,194);
-  doc.text("Não conferidos: "+totPend,W/2+4,176);
+  doc.text("Total de livros: "+allTotal,M+8,173);
+  doc.text("OK: "+totOk,M+8,181);
+  doc.text("Com avaria: "+totErr,M+8,189);
+  doc.text("Não veio / Não teve / Não tem: "+totEsp,M+8,197);
+  doc.text("Não conferidos: "+totPend,W/2+4,173);
   doc.setTextColor(200,153,58); doc.setFontSize(20);
   doc.text(pct+"%",W/2+4,193);
   doc.setFontSize(8); doc.text("índice de conformidade",W/2+4,200);
@@ -896,9 +1315,9 @@ async function gerarPDF(modo) {
     const nomesCurtos = { C48:"C48", C2:"C2", C4L:"C4 Limpeza", C4EBI:"C4 EBI" };
     const heads = ["Casa de Oração", ...livros.map(b => nomesCurtos[b.id] || b.label)];
     const totalW = W - M*2;
-    colWidths = somenteC2C48
-      ? [totalW*0.30, totalW*0.35, totalW*0.35]
-      : [totalW*0.24, totalW*0.19, totalW*0.19, totalW*0.19, totalW*0.19];
+    const nameFrac = livros.length <= 2 ? 0.30 : 0.24;
+    const bookFrac = (1 - nameFrac) / livros.length;
+    colWidths = [totalW*nameFrac, ...livros.map(() => totalW*bookFrac)];
     let cx = M+2;
     heads.forEach((h,i)=>{ doc.text(h,cx,y+4.5); cx += colWidths[i]; });
     y += 6.5;
@@ -920,7 +1339,7 @@ async function gerarPDF(modo) {
       const w = cellW(bi);
       let lines = [];
       if (st === "ok") {
-        lines = lines.concat(wrap("✓ OK", w, "bold", 5.5, { color:[26,122,74] }));
+        lines = lines.concat(wrap("OK", w, "bold", 5.5, { color:[26,122,74] }));
       } else if (st === "especial") {
         const especiais = r.avarias.filter(a=>AVARIAS_ESPECIAIS.includes(a));
         if (especiais.length===0) lines = lines.concat(wrap("Especial", w, "normal", 5.5, { color:[180,130,0] }));
@@ -943,7 +1362,7 @@ async function gerarPDF(modo) {
     });
 
     // nome da casa de oração também quebra em várias linhas, se necessário
-    const nameTxt = ch + (churchesManual.includes(ch) ? " ✦" : "");
+    const nameTxt = ch + (churchesManual.includes(ch) ? " *" : "");
     doc.setFont("helvetica","normal"); doc.setFontSize(6.2);
     const nameLines = doc.splitTextToSize(nameTxt, colWidths[0]-3);
 
@@ -977,14 +1396,14 @@ async function gerarPDF(modo) {
   if (churchesManual.length>0) {
     if (y+6 > pageBottom) { doc.addPage(); drawHeader(); }
     doc.setFont("helvetica","italic"); doc.setFontSize(6.3); doc.setTextColor(100,100,120);
-    doc.text("✦ Igreja visitante adicionada manualmente para esta conferência.", M, y+4.5);
+    doc.text("* Igreja visitante adicionada manualmente para esta conferência.", M, y+4.5);
     y += 8;
   }
 
   if (y+22 > pageBottom) { doc.addPage(); drawHeader(); }
   y += 5;
   doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(15,34,64);
-  doc.text("Índice de conformidade geral: "+pct+"%",M,y);
+  doc.text("Índice de conformidade geral: "+pct+"% (OK + Não veio / Não teve / Não tem)",M,y);
   y += 6;
   doc.setFillColor(210,200,185); doc.rect(M,y,W-M*2,6,"F");
   const bc = pct>=80?[26,122,74]:pct>=50?[212,128,10]:[192,57,43];
@@ -995,7 +1414,7 @@ async function gerarPDF(modo) {
   doc.text("Gerado em "+new Date().toLocaleString("pt-BR")+" por "+resp,M,y);
   doc.text("Congregação Cristã no Brasil — Região Costa Sul — São Sebastião / SP",M,y+4);
 
-  doc.save("CCB_Conferencia_"+(somenteC2C48?"C48_C2_":"")+(month||"relatorio")+".pdf");
+  doc.save("CCB_Conferencia_"+cfg.sufixo+(month||"relatorio")+".pdf");
   showToast("📄 PDF gerado com sucesso!", "green");
 }
 </script>
